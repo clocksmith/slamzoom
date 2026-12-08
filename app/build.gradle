@@ -7,6 +7,26 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
 }
 
+task verifyReleaseSigningConfiguration {
+    doLast {
+        def required = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword']
+        def missing = required.findAll { !keystoreProperties.getProperty(it)?.trim() }
+        if (missing) {
+            throw new GradleException(
+                "Release signing requires keystore.properties (see keystore.properties.example). Missing: ${missing.join(', ')}"
+            )
+        }
+        if (!file(keystoreProperties.getProperty('storeFile')).isFile()) {
+            throw new GradleException('The release storeFile must point to an existing keystore.')
+        }
+    }
+}
+
+// Fail before a release build can produce an unsigned or debug-signed APK.
+tasks.matching { it.name == 'preReleaseBuild' }.all { releasePreBuild ->
+    releasePreBuild.dependsOn verifyReleaseSigningConfiguration
+}
+
 android {
     signingConfigs {
         config {
